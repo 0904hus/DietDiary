@@ -4,13 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.tooling.preview.Preview
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.navArgument
+import com.example.dietdiary.ui.detail.DetailScreen
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.example.dietdiary.ui.input.InputScreen
+import com.example.dietdiary.ui.list.ListScreen
 import com.example.dietdiary.ui.theme.DietDiaryTheme
 
 class MainActivity : ComponentActivity() {
@@ -19,29 +20,27 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             DietDiaryTheme {
-                Scaffold(modifier = Modifier.fillMaxSize()) { innerPadding ->
-                    Greeting(
-                        name = "Android",
-                        modifier = Modifier.padding(innerPadding)
-                    )
+                val nav = rememberNavController()
+                NavHost(nav, startDestination = "list") {
+                    composable("list") {
+                        ListScreen(onAdd = { nav.navigate("input") }, onOpen = { nav.navigate("detail/$it") })
+                    }
+                    composable("detail/{id}", listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                        DetailScreen(
+                            id = entry.arguments!!.getLong("id"),
+                            onBack = { nav.popBackStack() },
+                            onEdit = { nav.navigate("input?editId=$it") },
+                        )
+                    }
+                    composable(
+                        "input?editId={editId}",
+                        listOf(navArgument("editId") { type = NavType.LongType; defaultValue = -1L }),
+                    ) { entry ->
+                        val editId = entry.arguments!!.getLong("editId").takeIf { it >= 0 }
+                        InputScreen(onDone = { nav.popBackStack() }, editId = editId)
+                    }
                 }
             }
         }
-    }
-}
-
-@Composable
-fun Greeting(name: String, modifier: Modifier = Modifier) {
-    Text(
-        text = "Hello $name!",
-        modifier = modifier
-    )
-}
-
-@Preview(showBackground = true)
-@Composable
-fun GreetingPreview() {
-    DietDiaryTheme {
-        Greeting("Android")
     }
 }
