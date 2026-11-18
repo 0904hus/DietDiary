@@ -1,0 +1,111 @@
+@file:OptIn(ExperimentalMaterial3Api::class)
+
+package com.example.dietdiary.ui.list
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.dietdiary.AppContainer
+import com.example.dietdiary.domain.model.DailySummary
+import com.example.dietdiary.domain.model.MealEntry
+import com.example.dietdiary.domain.repository.MealRepository
+import com.example.dietdiary.ui.f1
+import com.example.dietdiary.ui.label
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
+
+class ListViewModel(repo: MealRepository = AppContainer.mealRepository) : ViewModel() {
+    val meals: StateFlow<List<MealEntry>> = repo.observeMeals()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+    val summaries: StateFlow<List<DailySummary>> = repo.observeDailySummaries()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+}
+
+@Composable
+fun ListScreen(onAdd: () -> Unit, vm: ListViewModel = viewModel()) {
+    val meals by vm.meals.collectAsStateWithLifecycle()
+    val summaries by vm.summaries.collectAsStateWithLifecycle()
+    val mealsByDate = meals.groupBy { it.dateTime.toLocalDate() }
+
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("식단 일기") }) },
+        floatingActionButton = { FloatingActionButton(onClick = onAdd) { Text("+", style = MaterialTheme.typography.headlineSmall) } },
+    ) { padding ->
+        if (summaries.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
+                Text("아직 기록이 없어요.\n+ 버튼으로 첫 식사를 기록해 보세요.", color = MaterialTheme.colorScheme.outline)
+            }
+            return@Scaffold
+        }
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            summaries.forEach { day ->
+                item(key = day.date.toString()) { DayHeader(day) }
+                items(mealsByDate[day.date].orEmpty(), key = { it.id }) { MealRow(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DayHeader(day: DailySummary) {
+    Row(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(day.date.format(DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN)), style = MaterialTheme.typography.titleMedium)
+        Text("${day.kcal.f1()}kcal · ${day.mealCount}끼", color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+@Composable
+private fun MealRow(meal: MealEntry) {
+    // ponytail: 상세 화면이 생기면 Card(onClick = ...)로 연결
+    Card(Modifier.fillMaxWidth()) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            // ponytail: 사진 자리 표시만, A의 사진 표시 도우미가 오면 실제 이미지로 교체
+            Box(
+                Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) { Text(if (meal.photoUri != null) "사진" else "-", style = MaterialTheme.typography.labelSmall) }
+            Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                Text("${meal.mealType.label} · ${meal.dateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}", style = MaterialTheme.typography.titleSmall)
+                Text(meal.items.joinToString { it.foodName }, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            }
+            Text("${meal.nutrients.kcal.f1()}kcal")
+        }
+    }
+}
