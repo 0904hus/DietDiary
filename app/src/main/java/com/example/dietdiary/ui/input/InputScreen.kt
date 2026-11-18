@@ -34,11 +34,13 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -123,11 +125,45 @@ class InputViewModel(
         amountText = ""
     }
 
+    /** 수정 중인 기록 id. null이면 새 기록 */
+    var editId by mutableStateOf<Long?>(null)
+        private set
+    private var originalPhoto: String? = null
+
+    /** 수정 모드: 기존 기록을 불러와 채운다 (화면 회전 등으로 다시 불려도 한 번만) */
+    fun load(id: Long) {
+        if (editId == id) return
+        editId = id
+        viewModelScope.launch {
+            val meal = mealRepo.getMeal(id) ?: return@launch
+            dateTime = meal.dateTime
+            mealType = meal.mealType
+            photoUri = meal.photoUri
+            originalPhoto = meal.photoUri
+            items.clear()
+            items += meal.items
+        }
+    }
+
+    /** 같은 음식의 양만 바꿀 때: 기존 nutrients × 새 양 ÷ 기존 양 (명세 '양 수정 규칙') */
+    fun updateAmount(index: Int, newAmount: Double) {
+        if (newAmount <= 0) return
+        val item = items[index]
+        val r = newAmount / item.amountG
+        items[index] = item.copy(
+            amountG = newAmount,
+            nutrients = Nutrients(item.nutrients.carbs * r, item.nutrients.protein * r, item.nutrients.fat * r),
+        )
+    }
+
     fun save(onDone: () -> Unit) {
         viewModelScope.launch {
             try {
-                val savedPhoto = photoUri?.let { photoStore.save(it) }
-                mealRepo.addMeal(MealEntry(dateTime = dateTime, photoUri = savedPhoto, mealType = mealType, items = items.toList()))
+                // 새로 고른 사진만 앱 저장소로 복사한다 (기존 사진은 이미 복사된 주소)
+                val savedPhoto = photoUri?.let { if (it == originalPhoto) it else photoStore.save(it) }
+                val entry = MealEntry(dateTime = dateTime, photoUri = savedPhoto, mealType = mealType, items = items.toList())
+                val id = editId
+                if (id == null) mealRepo.addMeal(entry) else mealRepo.updateMeal(entry.copy(id = id))
                 onDone()
             } catch (e: IllegalArgumentException) {
                 error = "음식을 하나 이상 담아주세요"
@@ -139,9 +175,11 @@ class InputViewModel(
 }
 
 @Composable
-fun InputScreen(onDone: () -> Unit, vm: InputViewModel = viewModel()) {
+fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = viewModel()) {
+    LaunchedEffect(editId) { if (editId != null) vm.load(editId) }
     var showDate by remember { mutableStateOf(false) }
     var showTime by remember { mutableStateOf(false) }
+    var editingIndex by remember { mutableStateOf<Int?>(null) }
     val pickPhoto = rememberLauncherForActivityResult(PickVisualMedia()) { uri ->
         if (uri != null) vm.photoUri = uri.toString()
     }
@@ -149,7 +187,7 @@ fun InputScreen(onDone: () -> Unit, vm: InputViewModel = viewModel()) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("식사 기록") },
+                title = { Text(if (vm.editId == null) "식사 기록" else "기록 수정") },
                 navigationIcon = { TextButton(onClick = onDone) { Text("취소") } },
                 actions = { TextButton(onClick = { vm.save(onDone) }, enabled = vm.items.isNotEmpty()) { Text("저장") } },
             )
@@ -220,8 +258,9 @@ fun InputScreen(onDone: () -> Unit, vm: InputViewModel = viewModel()) {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         vm.items.forEachIndexed { i, item ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text("${item.foodName} ${item.amountG.f1()}g · ${item.nutrients.kcal.f1()}kcal")
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text("${item.foodName} ${item.amountG.f1()}g · ${item.nutrients.kcal.f1()}kcal", Modifier.weight(1f))
+                                TextButton(onClick = { editingIndex = i }) { Text("양 수정") }
                                 TextButton(onClick = { vm.items.removeAt(i) }) { Text("빼기") }
                             }
                         }
@@ -233,6 +272,32 @@ fun InputScreen(onDone: () -> Unit, vm: InputViewModel = viewModel()) {
             }
             vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
+    }
+
+    editingIndex?.let { i ->
+        val item = vm.items.getOrNull(i) ?: return@let
+        var text by remember(i) { mutableStateOf(item.amountG.f1()) }
+        val newAmount = text.toDoubleOrNull()?.takeIf { it > 0 }
+        AlertDialog(
+            onDismissRequest = { editingIndex = null },
+            title = { Text("${item.foodName} 섭취량") },
+            text = {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    label = { Text("섭취량 (g)") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+            },
+            confirmButton = {
+                TextButton(enabled = newAmount != null, onClick = {
+                    vm.updateAmount(i, newAmount!!)
+                    editingIndex = null
+                }) { Text("확인") }
+            },
+            dismissButton = { TextButton(onClick = { editingIndex = null }) { Text("취소") } },
+        )
     }
 
     if (showDate) {

@@ -27,6 +27,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,7 +54,7 @@ class ListViewModel(repo: MealRepository = AppContainer.mealRepository) : ViewMo
 }
 
 @Composable
-fun ListScreen(onAdd: () -> Unit, vm: ListViewModel = viewModel()) {
+fun ListScreen(onAdd: () -> Unit, onOpen: (Long) -> Unit, vm: ListViewModel = viewModel()) {
     val meals by vm.meals.collectAsStateWithLifecycle()
     val summaries by vm.summaries.collectAsStateWithLifecycle()
     val mealsByDate = meals.groupBy { it.dateTime.toLocalDate() }
@@ -74,7 +76,7 @@ fun ListScreen(onAdd: () -> Unit, vm: ListViewModel = viewModel()) {
         ) {
             summaries.forEach { day ->
                 item(key = day.date.toString()) { DayHeader(day) }
-                items(mealsByDate[day.date].orEmpty(), key = { it.id }) { MealRow(it) }
+                items(mealsByDate[day.date].orEmpty(), key = { it.id }) { MealRow(it, onClick = { onOpen(it.id) }) }
             }
         }
     }
@@ -92,15 +94,10 @@ private fun DayHeader(day: DailySummary) {
 }
 
 @Composable
-private fun MealRow(meal: MealEntry) {
-    // ponytail: 상세 화면이 생기면 Card(onClick = ...)로 연결
-    Card(Modifier.fillMaxWidth()) {
+private fun MealRow(meal: MealEntry, onClick: () -> Unit) {
+    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag("mealCard")) {
         Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            // ponytail: 사진 자리 표시만, A의 사진 표시 도우미가 오면 실제 이미지로 교체
-            Box(
-                Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
-                contentAlignment = Alignment.Center,
-            ) { Text(if (meal.photoUri != null) "사진" else "-", style = MaterialTheme.typography.labelSmall) }
+            PhotoBox(meal.photoUri, 56.dp)
             Column(Modifier.padding(start = 12.dp).weight(1f)) {
                 Text("${meal.mealType.label} · ${meal.dateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}", style = MaterialTheme.typography.titleSmall)
                 Text(meal.items.joinToString { it.foodName }, style = MaterialTheme.typography.bodySmall, maxLines = 1)
@@ -108,4 +105,13 @@ private fun MealRow(meal: MealEntry) {
             Text("${meal.nutrients.kcal.f1()}kcal")
         }
     }
+}
+
+/** ponytail: 사진 자리 표시만, A의 사진 표시 도우미가 오면 실제 이미지로 교체 */
+@Composable
+fun PhotoBox(photoUri: String?, size: Dp) {
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) { Text(if (photoUri != null) "사진" else "-", style = MaterialTheme.typography.labelSmall) }
 }
