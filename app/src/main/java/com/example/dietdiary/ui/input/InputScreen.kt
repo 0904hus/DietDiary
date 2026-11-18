@@ -41,6 +41,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.example.dietdiary.ui.list.PhotoBox
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.KeyboardType
@@ -214,9 +215,13 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
                 }
             }
 
-            // 사진 (선택) — ponytail: 미리보기 이미지는 A의 사진 표시 도우미가 오면 붙인다
-            OutlinedButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }) {
-                Text(if (vm.photoUri == null) "사진 선택 (선택 사항)" else "사진 선택됨 · 바꾸기")
+            // 사진 (선택)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                vm.photoUri?.let { PhotoBox(it, 72.dp) }
+                OutlinedButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }) {
+                    Text(if (vm.photoUri == null) "사진 선택 (선택 사항)" else "사진 바꾸기")
+                }
+                if (vm.photoUri != null) TextButton(onClick = { vm.photoUri = null }) { Text("사진 빼기") }
             }
 
             HorizontalDivider()

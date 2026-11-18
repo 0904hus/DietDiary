@@ -2,6 +2,19 @@
 
 package com.example.dietdiary.ui.list
 
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.net.Uri
+import androidx.compose.foundation.Image
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,11 +120,40 @@ private fun MealRow(meal: MealEntry, onClick: () -> Unit) {
     }
 }
 
-/** ponytail: 사진 자리 표시만, A의 사진 표시 도우미가 오면 실제 이미지로 교체 */
+/** 식사 사진 썸네일. 사진이 없거나 못 읽으면 회색 칸에 글자만 보여준다. */
 @Composable
 fun PhotoBox(photoUri: String?, size: Dp) {
+    val context = LocalContext.current
+    val maxPx = with(LocalDensity.current) { size.roundToPx() }
+    val image by produceState<ImageBitmap?>(null, photoUri) {
+        value = photoUri?.let { withContext(Dispatchers.IO) { loadThumbnail(context, it, maxPx) } }
+    }
     Box(
         Modifier.size(size).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
         contentAlignment = Alignment.Center,
-    ) { Text(if (photoUri != null) "사진" else "-", style = MaterialTheme.typography.labelSmall) }
+    ) {
+        val img = image
+        if (img != null) {
+            Image(img, contentDescription = "식사 사진", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        } else {
+            Text(if (photoUri != null) "사진" else "-", style = MaterialTheme.typography.labelSmall)
+        }
+    }
 }
+
+/**
+ * 주소(content://, file://, 파일 경로)에서 사진을 칸 크기에 맞게 줄여 읽는다. 못 읽으면 null.
+ * ponytail: 카메라 사진의 회전(EXIF)은 무시함, 옆으로 누운 사진이 나오면 exifinterface로 보정
+ */
+private fun loadThumbnail(context: Context, uri: String, maxPx: Int): ImageBitmap? = runCatching {
+    val open = {
+        if (uri.startsWith("/")) File(uri).inputStream()
+        else requireNotNull(context.contentResolver.openInputStream(Uri.parse(uri)))
+    }
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    open().use { BitmapFactory.decodeStream(it, null, bounds) }
+    var sample = 1
+    while (bounds.outWidth / (sample * 2) >= maxPx && bounds.outHeight / (sample * 2) >= maxPx) sample *= 2
+    open().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+        ?.asImageBitmap()
+}.getOrNull()
