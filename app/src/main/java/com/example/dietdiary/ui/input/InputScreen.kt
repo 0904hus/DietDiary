@@ -68,8 +68,10 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class InputViewModel(
     private val foodRepo: FoodRepository = AppContainer.foodRepository,
@@ -90,6 +92,14 @@ class InputViewModel(
         private set
     val items = mutableStateListOf<MealItem>()
     private var searchJob: Job? = null
+
+    /** 영양 데이터 출처 (과제 요구: 앱에 보이기). 첫 호출이 foods.json을 읽으므로 IO에서 불러온다 */
+    var source by mutableStateOf("")
+        private set
+
+    init {
+        viewModelScope.launch { source = withContext(Dispatchers.IO) { foodRepo.sourceText() } }
+    }
 
     private val amountG: Double? get() = amountText.toDoubleOrNull()?.takeIf { it > 0 }
 
@@ -257,6 +267,14 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
                 Text("${it.summary()} · ${it.kcal.f1()}kcal", Modifier.testTag("nutrientPreview"))
             }
             Button(onClick = vm::addItem, enabled = vm.preview != null) { Text("음식 담기") }
+            if (vm.source.isNotEmpty()) {
+                Text(
+                    "영양 데이터 출처: ${vm.source}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.testTag("dataSource"),
+                )
+            }
 
             // 담은 음식
             if (vm.items.isNotEmpty()) {

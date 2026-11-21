@@ -28,5 +28,7 @@ class InputScreenTest {
 
         // 쌀밥 100g당 탄수화물 35g → 210g이면 73.5g (가짜 데이터 기준)
         rule.onNodeWithTag("nutrientPreview").assertTextContains("탄수화물 73.5g", substring = true)
+        // 과제 요구: 데이터 출처가 앱에 보여야 한다
+        rule.onNodeWithTag("dataSource").assertTextContains("식품의약품안전처", substring = true)
     }
 }
