@@ -7,7 +7,9 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import com.example.dietdiary.data.fake.FakeFoodRepository
 import com.example.dietdiary.ui.input.InputScreen
+import com.example.dietdiary.ui.input.InputViewModel
 import org.junit.Rule
 import org.junit.Test
 
@@ -16,7 +18,8 @@ class InputScreenTest {
 
     @Test
     fun 음식과_섭취량을_넣으면_영양소_미리보기가_보인다() {
-        rule.setContent { InputScreen(onDone = {}) }
+        // 화면 동작만 검사하려고 값이 고정된 가짜 음식 저장소를 넣는다 (실제 foods.json 값과 무관)
+        rule.setContent { InputScreen(onDone = {}, vm = InputViewModel(foodRepo = FakeFoodRepository())) }
 
         rule.onNodeWithTag("foodSearch").performTextInput("쌀밥")
         rule.waitUntil { rule.onAllNodesWithTag("foodResult").fetchSemanticsNodes().isNotEmpty() }
