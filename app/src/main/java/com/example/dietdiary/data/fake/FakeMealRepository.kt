@@ -1,6 +1,7 @@
 package com.example.dietdiary.data.fake
 
 import com.example.dietdiary.domain.logic.MealAnalyzer
+import com.example.dietdiary.domain.logic.MealValidator
 import com.example.dietdiary.domain.logic.NutrientCalculator
 import com.example.dietdiary.domain.model.DailySummary
 import com.example.dietdiary.domain.model.DateRange
@@ -67,10 +68,7 @@ class FakeMealRepository(withSampleData: Boolean = true) : MealRepository {
         meals.update { list -> list.filterNot { it.id == id } }
     }
 
-    private fun validate(entry: MealEntry) {
-        require(entry.items.isNotEmpty()) { "items가 비어 있습니다" }
-        require(entry.items.all { it.amountG > 0.0 }) { "amountG는 0보다 커야 합니다" }
-    }
+    private fun validate(entry: MealEntry) = MealValidator.validate(entry)
 
     private fun sampleMeals(): List<MealEntry> {
         val today = LocalDate.now()
