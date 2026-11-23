@@ -68,6 +68,7 @@ import java.time.LocalDateTime
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -168,18 +169,31 @@ class InputViewModel(
     }
 
     fun save(onDone: () -> Unit) {
+        if (items.isEmpty()) {
+            error = "음식을 하나 이상 담아주세요"
+            return
+        }
         viewModelScope.launch {
+            var newPhoto: String? = null
             try {
                 // 새로 고른 사진만 앱 저장소로 복사한다 (기존 사진은 이미 복사된 주소)
-                val savedPhoto = photoUri?.let { if (it == originalPhoto) it else photoStore.save(it) }
+                val savedPhoto = photoUri?.let {
+                    if (it == originalPhoto) it else photoStore.save(it).also { p -> newPhoto = p }
+                }
                 val entry = MealEntry(dateTime = dateTime, photoUri = savedPhoto, mealType = mealType, items = items.toList())
                 val id = editId
                 if (id == null) mealRepo.addMeal(entry) else mealRepo.updateMeal(entry.copy(id = id))
                 onDone()
-            } catch (e: IllegalArgumentException) {
-                error = "음식을 하나 이상 담아주세요"
-            } catch (e: IOException) {
-                error = "사진을 불러오지 못했어요"
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // 기록 저장에 실패하면 방금 복사한 사진은 쓰는 곳이 없으므로 지운다
+                newPhoto?.let { runCatching { photoStore.delete(it) } }
+                error = when (e) {
+                    is IOException -> "사진을 불러오지 못했어요"
+                    is IllegalArgumentException -> "기록을 찾을 수 없어요. 이미 지워졌을 수 있어요"
+                    else -> "저장하지 못했어요. 다시 시도해 주세요"  // DB 오류 등
+                }
             }
         }
     }
