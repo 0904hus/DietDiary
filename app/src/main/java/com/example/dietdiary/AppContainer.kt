@@ -1,6 +1,7 @@
 package com.example.dietdiary
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.net.Uri
 import androidx.room.Room
 import com.example.dietdiary.data.asset.JsonFoodRepository
@@ -34,8 +35,17 @@ object AppContainer {
         JsonFoodRepository { appContext.assets.open("foods.json").bufferedReader().use { it.readText() } }
     }
     private val database: AppDatabase by lazy {
-        Room.databaseBuilder(appContext, AppDatabase::class.java, "dietdiary.db").build()
+        Room.databaseBuilder(appContext, AppDatabase::class.java, "dietdiary.db")
+            .apply {
+                // 디버그 빌드에서만: 버전이 바뀌었는데 마이그레이션이 없으면 DB를 비우고 새로 만든다 (기록이 모두 사라진다).
+                // 엔티티를 바꾸면 AppDatabase의 version도 올려야 동작한다. 릴리스는 Migration을 써야 한다.
+                if (isDebuggable) fallbackToDestructiveMigration(dropAllTables = true)
+            }
+            .build()
     }
+
+    private val isDebuggable: Boolean
+        get() = appContext.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     val mealRepository: MealRepository by lazy { RoomMealRepository(database.mealDao(), photoStore) }
     val photoStore: PhotoStore by lazy {
