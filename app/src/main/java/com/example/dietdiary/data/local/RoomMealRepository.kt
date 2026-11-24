@@ -10,6 +10,7 @@ import com.example.dietdiary.domain.model.MealType
 import com.example.dietdiary.domain.model.MealTypeStats
 import com.example.dietdiary.domain.repository.MealRepository
 import com.example.dietdiary.domain.repository.PhotoStore
+import java.io.IOException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -48,13 +49,25 @@ class RoomMealRepository(
         val updated = dao.replaceWithItems(entry.toEntity(), entry.toItemEntities())
         require(updated) { "존재하지 않는 id: ${entry.id}" }
         // DB가 바뀐 뒤에만 이전 사진을 지운다 (실패하면 기존 기록과 사진이 그대로 남는다)
-        if (oldPhoto != null && oldPhoto != entry.photoUri) photoStore.delete(oldPhoto)
+        if (oldPhoto != null && oldPhoto != entry.photoUri) deletePhotoQuietly(oldPhoto)
     }
 
     override suspend fun deleteMeal(id: Long) {
         val photo = dao.getById(id)?.meal?.photoUri
         dao.deleteById(id)
-        if (photo != null) photoStore.delete(photo)
+        if (photo != null) deletePhotoQuietly(photo)
+    }
+
+    /**
+     * DB 작업은 이미 끝났으므로 파일을 못 지워도 실패로 알리지 않는다.
+     * 예외를 던지면 입력 화면이 저장 실패로 보고 새로 저장한 사진까지 지운다.
+     */
+    private suspend fun deletePhotoQuietly(photoUri: String) {
+        try {
+            photoStore.delete(photoUri)
+        } catch (_: IOException) {
+            // 쓰지 않는 파일만 남는다
+        }
     }
 
     /** DB에서 범위 근처만 꺼낸다. 끝 시각은 밀리초로 내려도 기록이 밀리초 단위라 결과가 같다. */

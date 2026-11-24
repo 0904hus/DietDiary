@@ -9,3 +9,142 @@
   ```
 - 결과: 무엇이 나왔는지 한두 줄
 - 수정: 내가 직접 고친 부분 (없으면 생략)
+
+## 2026-11-19 foods.json과 JsonFoodRepository (브랜치 `feature/food-data`)
+- 프롬프트:
+  ```
+  foods.json을 넣을 폴더 만들어줘
+  ```
+- 결과: `app/src/main/assets/` 폴더를 만듦
+- 수정:
+- 프롬프트:
+  ```
+  깃 브랜치 하나 만들어줘
+  ```
+- 결과: `master`에서 `feature/food-data` 브랜치를 만들고 전환함
+- 수정:
+- 프롬프트:
+  ```
+  이 프로젝트의 구조를 읽어줘. FoodRepository 인터페이스, FakeFoodRepository, AppContainer, NutrientCalculator를 보고, app/src/main/assets/foods.json을 읽어서 쓰는 진짜 FoodRepository를 어디에 어떻게 만들지 계획만 알려줘. 아직 코드는 쓰지 마.
+  ```
+- 결과: `data/asset/JsonFoodRepository` 신설, Application에서 Context 전달, org.json 사용을 추천하는 계획을 받음 (영어로 답함)
+- 수정:
+- 프롬프트:
+  ```
+  설명은 앞으로 한국어로 해줘. 계획대로 Application 방식과 org.json으로 진행해줘. 그리고 androidTest의 InputScreenTest 등이 Fake의 음식 이름에 의존하는지 먼저 확인해서 알려줘.
+  ```
+- 결과: `InputScreenTest`가 Fake의 쌀밥 값(35g)에 의존함을 확인하고 Fake를 주입하도록 수정. `JsonFoodRepository`, `DietDiaryApp`, 단위 테스트 9개를 작성했으나 `libs.versions.toml` 문법 오류로 빌드 실패
+- 수정:
+- 프롬프트:
+  ```
+  libs.versions.toml 24~26번째 줄의 끊어진 줄 수정했어. 단위 테스트와 androidTest 컴파일을 다시 돌려서 결과를 알려줘.
+  ```
+- 결과: 컴파일은 성공, 테스트 워커는 `GradleWorkerMain`을 못 찾아 실패. Gradle 홈을 영문 경로로 바꿔 다시 돌리니 단위 테스트 10개 통과
+- 수정:
+- 프롬프트:
+  ```
+  에뮬도 경로에 한글이 있어서 경로 다 바꿨었는데 그럼 gradle도  그래야 해?
+  ```
+- 결과: `GRADLE_USER_HOME`은 별도 설정이고 아직 지정되지 않아 바꿔야 한다는 답과 방법을 받음
+- 수정:
+- 프롬프트:
+  ```
+  너가 해줄 수 있어?
+  ```
+- 결과: 사용자 환경 변수 `GRADLE_USER_HOME`을 `C:\Android\.gradle`로 설정. 단위 테스트 10개 통과, androidTest 컴파일 성공
+- 수정:
+- 프롬프트:
+  ```
+  지워줘
+  ```
+- 결과: 테스트용 임시 Gradle 폴더를 삭제함 (긴 경로 때문에 다시 시도해서 성공)
+- 수정:
+- 프롬프트:
+  ```
+  다시 켜서 빌드 성공했고 지워줘.
+  ```
+- 결과: 예전 경로를 쓰던 데몬을 멈추고 사용자 폴더의 예전 `.gradle`을 삭제함
+- 수정:
+- 프롬프트:
+  ```
+  sourceText()가 검색을 한 번도 하기 전에 불러도 JSON의 source 값을 돌려주게 고쳐줘. 이 함수가 suspend가 아니라서 로딩 방식을 바꿔야 할 것 같아. 방법을 먼저 설명하고 고친 다음, 이 동작을 확인하는 단위 테스트도 추가해줘.
+  ```
+- 결과: 로딩을 `Mutex`에서 `by lazy`로 바꾸고 테스트 2개를 추가. 단위 테스트 12개 통과
+- 수정:
+- 프롬프트:
+  ```
+  변경된 파일 목록을 먼저 보여줘. local.properties와 .idea 파일이 없으면 두 번으로 나눠서 커밋해줘. 첫 번째는 assets/foods.json과 JsonFoodRepository, DietDiaryApp, AppContainer, Manifest, build 설정이고, 두 번째는 단위 테스트(JsonFoodRepositoryTest)와 InputScreenTest 수정. 커밋 메시지는 한국어로 한 줄씩 써줘. 푸시는 내가 확인한 뒤에 할게.
+  ```
+- 결과: `.idea/deviceManager.xml`이 스테이징돼 있어 커밋하지 않고 처리 방법을 물음
+- 수정:
+- 프롬프트:
+  ```
+  1번으로 진행해줘. .idea/deviceManager.xml은 스테이징에서만 빼고 두 번에 나눠서 커밋해줘.
+  ```
+- 결과: 첫 시도는 메시지 전달 오류로 실패, 다시 해서 `9dcdea6`, `d003e68` 두 커밋을 만듦
+- 수정:
+
+## 2026-11-22 Room DB와 RoomMealRepository (브랜치 `feature/room-db`)
+- 프롬프트:
+  ```
+  docs/식단앱_함수명세서_v2.md와 domain/repository의 MealRepository, PhotoStore, domain/model/Models.kt를 읽고, Room으로 진짜 MealRepository를 만들 계획을 알려줘. 엔티티 구조(식사 1건과 음식 항목들), 날짜·시간 저장 방식, 필요한 라이브러리와 플러그인을 포함해줘. 지금 Kotlin 2.2.10, AGP 9.5.1 환경이라 Room과 KSP 버전 호환 문제가 없는지도 먼저 확인해줘. 아직 코드는 쓰지 마.
+  ```
+- 결과: Room 2.8.5와 KSP 2.3.14, 엔티티 2개, UTC로 간주한 epoch millis 저장을 추천하는 계획을 받음. 버전 호환은 실제 빌드로 확인하기로 함
+- 수정:
+- 프롬프트:
+  ```
+  추천대로 진행해줘
+  ```
+- 결과: `data/local/` 5개 파일, `MealValidator`, `MealMappersTest` 8개를 추가하고 `AppContainer`를 Room으로 교체, `ListToDetailTest`와 명세서 주석 수정. 단위 테스트 20개 통과, androidTest 컴파일 성공
+- 수정:
+- 프롬프트:
+  ```
+  에뮬레이터에서 기록 저장, 수정, 삭제, 앱을 껐다 켜도 유지되는 것까지 다 확인했어. 이제 connectedDebugAndroidTest를 돌려서 ListToDetailTest와 InputScreenTest가 통과하는지 확인해줘. 실패하면 로그를 보고 원인을 알려줘.
+  ```
+- 결과: 에뮬레이터(Android 16)에서 `ListToDetailTest`, `InputScreenTest`를 포함한 3개 모두 통과
+- 수정:
+- 프롬프트:
+  ```
+  지금 브랜치가 feature/room-db인지 확인하고, 변경된 파일 목록을 보여줘. local.properties와 .idea 파일이 없으면 두 번으로 나눠서 한국어 커밋 메시지로 커밋해줘. 1차는 Room 의존성, data/local, MealValidator, AppContainer, 2차는 단위 테스트(MealMappersTest)와 ListToDetailTest 수정, 명세서 수정이야. 푸시는 내가 확인한 뒤에 할게.
+  ```
+- 결과: 추적되지 않는 `.idea/deviceManager.xml`을 제외하고 `f538af3`, `5d48632` 두 커밋을 만듦 (`FakeMealRepository.kt`도 1차에 포함)
+- 수정:
+- 프롬프트:
+  ```
+  feature/room-db를 origin에 푸시해줘.
+  ```
+- 결과: `origin/feature/room-db`로 푸시함
+- 수정:
+- 프롬프트:
+  ```
+  이 브랜치의 변경 내용으로 PR 제목과 설명 초안을 한국어로 써줘. Room DB와 RoomMealRepository, MealValidator, MealMappers 단위 테스트, ListToDetailTest 수정, 샘플 기록 제거를 포함하고, 에뮬레이터에서 저장, 수정, 삭제, 재실행 후 유지까지 확인했다고 적어줘. 남은 일로 "사진 저장(PhotoStore)은 다음 PR"을 적어줘.
+  ```
+- 결과: PR 제목과 설명 초안을 받음
+- 수정:
+
+## 2026-11-23 사진 저장 FilePhotoStore와 DB 초기화 설정 (브랜치 `feature/photo-store`)
+- 프롬프트:
+  ```
+  다음은 진짜 PhotoStore야. 선택한 사진의 content URI를 ContentResolver로 읽어서 filesDir/photos 폴더에 UUID 이름으로 복사하고, 저장한 file URI 문자열을 돌려줘. delete는 그 파일을 지워줘. 실패하면 IOException을 던져줘. 그리고 AppContainer의 photoStore를 이걸로 바꿔줘. 테스트에서 쓰기 쉽게 Context 대신 필요한 것만 받도록 만들어줘.
+  ```
+- 결과: 저장 폴더와 주소를 여는 함수만 받는 `FilePhotoStore`를 만들어 `AppContainer`에 연결. 사진을 못 지워도 기록 작업은 성공하도록 `RoomMealRepository`도 수정. 기존 단위 테스트 20개 통과
+- 수정:
+- 프롬프트:
+  ```
+  빌드가 되는지 확인하고 단위 테스트를 전부 실행해줘. 새로 만든 PhotoStore에 맞는 단위 테스트가 가능하면 추가해줘.
+  ```
+- 결과: 빌드 성공. `FilePhotoStoreTest` 12개를 추가해 단위 테스트 32개 모두 통과
+- 수정:
+- 프롬프트:
+  ```
+  팀원이 AppDatabase에 마이그레이션이 없어서 컬럼을 바꾸면 이미 설치된 앱이 꺼진다고 했어. 개발 중에는 DB를 새로 만들도록 fallbackToDestructiveMigration을 적용해줘. 지금 Room 2.8.5에서 쓰는 올바른 방식으로 하고, 동작과 주의점을 설명해줘.
+  ```
+- 결과: 디버그 빌드에서만 `fallbackToDestructiveMigration(dropAllTables = true)`를 적용하고, 컬럼을 바꾸면 version도 올려야 한다는 설명을 받음. 빌드·단위 테스트 통과, 실제 DB 초기화는 기기에서 확인하지 않음
+- 수정:
+- 프롬프트:
+  ```
+  지금 브랜치가 feature/photo-store인지 확인하고, 변경된 파일 목록을 보여줘. local.properties와 .idea 파일이 없으면 두 번으로 나눠서 한국어 커밋 메시지로 커밋해줘. 1차는 FilePhotoStore, AppContainer(photoStore 연결), RoomMealRepository, 2차는 FilePhotoStoreTest와 Room 디버그 DB 초기화 설정(fallbackToDestructiveMigration)이야. 푸시는 내가 확인한 뒤에 할게.
+  ```
+- 결과: 추적되지 않는 `.idea/deviceManager.xml`과 `docs/ai-log-A.md`를 빼고 `31025c2`, `7a4f37e` 두 커밋을 만듦 (`AppContainer.kt`는 내용을 나눠 담음)
+- 수정:
+
