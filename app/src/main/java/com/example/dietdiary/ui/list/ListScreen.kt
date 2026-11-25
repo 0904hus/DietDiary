@@ -3,7 +3,10 @@
 package com.example.dietdiary.ui.list
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.produceState
@@ -15,6 +18,7 @@ import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.InputStream
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -34,6 +38,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -67,13 +72,13 @@ class ListViewModel(repo: MealRepository = AppContainer.mealRepository) : ViewMo
 }
 
 @Composable
-fun ListScreen(onAdd: () -> Unit, onOpen: (Long) -> Unit, vm: ListViewModel = viewModel()) {
+fun ListScreen(onAdd: () -> Unit, onOpen: (Long) -> Unit, onAnalysis: () -> Unit, vm: ListViewModel = viewModel()) {
     val meals by vm.meals.collectAsStateWithLifecycle()
     val summaries by vm.summaries.collectAsStateWithLifecycle()
     val mealsByDate = meals.groupBy { it.dateTime.toLocalDate() }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("식단 일기") }) },
+        topBar = { TopAppBar(title = { Text("식단 일기") }, actions = { TextButton(onClick = onAnalysis) { Text("분석") } }) },
         floatingActionButton = { FloatingActionButton(onClick = onAdd) { Text("+", style = MaterialTheme.typography.headlineSmall) } },
     ) { padding ->
         if (summaries.isEmpty()) {
@@ -143,7 +148,7 @@ fun PhotoBox(photoUri: String?, size: Dp) {
 
 /**
  * 주소(content://, file://, 파일 경로)에서 사진을 칸 크기에 맞게 줄여 읽는다. 못 읽으면 null.
- * ponytail: 카메라 사진의 회전(EXIF)은 무시함, 옆으로 누운 사진이 나오면 exifinterface로 보정
+ * 카메라 사진이 옆으로 눕지 않게 EXIF 회전을 적용한다.
  */
 private fun loadThumbnail(context: Context, uri: String, maxPx: Int): ImageBitmap? = runCatching {
     val open = {
@@ -155,5 +160,18 @@ private fun loadThumbnail(context: Context, uri: String, maxPx: Int): ImageBitma
     var sample = 1
     while (bounds.outWidth / (sample * 2) >= maxPx && bounds.outHeight / (sample * 2) >= maxPx) sample *= 2
     open().use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = sample }) }
+        ?.let { rotate(it, runCatching { open().use(::exifDegrees) }.getOrDefault(0f)) }
         ?.asImageBitmap()
 }.getOrNull()
+
+private fun exifDegrees(input: InputStream): Float =
+    when (ExifInterface(input).getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)) {
+        ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+        ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+        ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+        else -> 0f
+    }
+
+private fun rotate(bitmap: Bitmap, degrees: Float): Bitmap =
+    if (degrees == 0f) bitmap
+    else Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(degrees) }, true)
