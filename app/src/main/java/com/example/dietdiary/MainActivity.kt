@@ -10,6 +10,7 @@ import androidx.navigation.navArgument
 import com.example.dietdiary.ui.detail.DetailScreen
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.dietdiary.ui.analysis.AnalysisScreen
 import com.example.dietdiary.ui.input.InputScreen
 import com.example.dietdiary.ui.list.ListScreen
 import com.example.dietdiary.ui.theme.DietDiaryTheme
@@ -23,8 +24,13 @@ class MainActivity : ComponentActivity() {
                 val nav = rememberNavController()
                 NavHost(nav, startDestination = "list") {
                     composable("list") {
-                        ListScreen(onAdd = { nav.navigate("input") }, onOpen = { nav.navigate("detail/$it") })
+                        ListScreen(
+                            onAdd = { nav.navigate("input") },
+                            onOpen = { nav.navigate("detail/$it") },
+                            onAnalysis = { nav.navigate("analysis") },
+                        )
                     }
+                    composable("analysis") { AnalysisScreen(onBack = { nav.popBackStack() }) }
                     composable("detail/{id}", listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                         DetailScreen(
                             id = entry.arguments!!.getLong("id"),

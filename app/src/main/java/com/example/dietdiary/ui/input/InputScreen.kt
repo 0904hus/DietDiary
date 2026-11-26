@@ -168,11 +168,17 @@ class InputViewModel(
         )
     }
 
+    /** 저장 중(성공 후 화면이 닫힐 때까지 포함)에 다시 눌러 기록이 두 번 생기는 것을 막는다 */
+    var saving by mutableStateOf(false)
+        private set
+
     fun save(onDone: () -> Unit) {
+        if (saving) return
         if (items.isEmpty()) {
             error = "음식을 하나 이상 담아주세요"
             return
         }
+        saving = true
         viewModelScope.launch {
             var newPhoto: String? = null
             try {
@@ -189,6 +195,7 @@ class InputViewModel(
             } catch (e: Exception) {
                 // 기록 저장에 실패하면 방금 복사한 사진은 쓰는 곳이 없으므로 지운다
                 newPhoto?.let { runCatching { photoStore.delete(it) } }
+                saving = false
                 error = when (e) {
                     is IOException -> "사진을 불러오지 못했어요"
                     is IllegalArgumentException -> "기록을 찾을 수 없어요. 이미 지워졌을 수 있어요"
@@ -214,7 +221,7 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
             TopAppBar(
                 title = { Text(if (vm.editId == null) "식사 기록" else "기록 수정") },
                 navigationIcon = { TextButton(onClick = onDone) { Text("취소") } },
-                actions = { TextButton(onClick = { vm.save(onDone) }, enabled = vm.items.isNotEmpty()) { Text("저장") } },
+                actions = { TextButton(onClick = { vm.save(onDone) }, enabled = vm.items.isNotEmpty() && !vm.saving) { Text("저장") } },
             )
         }
     ) { padding ->

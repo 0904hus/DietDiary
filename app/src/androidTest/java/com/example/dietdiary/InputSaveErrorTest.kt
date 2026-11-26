@@ -7,6 +7,8 @@ import com.example.dietdiary.domain.model.MealItem
 import com.example.dietdiary.domain.model.Nutrients
 import com.example.dietdiary.domain.repository.PhotoStore
 import com.example.dietdiary.ui.input.InputViewModel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -31,6 +33,21 @@ class InputSaveErrorTest {
 
         assertEquals("기록을 찾을 수 없어요. 이미 지워졌을 수 있어요", vm.error)
         assertEquals(listOf("copied:content://new"), deleted)
+    }
+
+    @Test
+    fun 저장을_연달아_눌러도_기록은_하나만_생긴다() {
+        val repo = FakeMealRepository(withSampleData = false)
+        val vm = InputViewModel(FakeFoodRepository(), repo, photoStore)
+        val main = InstrumentationRegistry.getInstrumentation()
+        main.runOnMainSync {
+            vm.items += MealItem("쌀밥", 210.0, Nutrients(78.4, 7.1, 0.7))
+            vm.save(onDone = {})
+            vm.save(onDone = {})
+        }
+        main.waitForIdleSync()
+
+        assertEquals(1, runBlocking { repo.observeMeals().first() }.size)
     }
 
     @Test
