@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package com.example.dietdiary.ui.input
 
@@ -7,12 +7,18 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -44,6 +50,12 @@ import androidx.compose.ui.Alignment
 import com.example.dietdiary.ui.list.PhotoBox
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -226,11 +238,22 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
         }
     ) { padding ->
         Column(
-            Modifier.fillMaxSize().padding(padding).padding(16.dp).verticalScroll(rememberScrollState()),
+            // imePadding: 키보드가 올라와도 입력칸과 버튼이 가려지지 않게 한다
+            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            // 날짜·시간
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 저장 실패 안내: 맨 위에 두어 바로 보이게 하고, 화면 낭독기가 곧바로 읽게 한다
+            vm.error?.let {
+                Text(
+                    it,
+                    Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
+            SectionTitle("날짜와 시간")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = { showDate = true }) {
                     Text(vm.dateTime.format(DateTimeFormatter.ofPattern("yyyy.MM.dd (E)", Locale.KOREAN)))
                 }
@@ -239,82 +262,120 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
                 }
             }
 
-            // 끼니
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // 글자를 크게 키워도 화면 밖으로 밀리지 않게 줄바꿈되는 FlowRow를 쓴다
+            SectionTitle("끼니")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MealType.entries.forEach { type ->
                     FilterChip(selected = vm.mealType == type, onClick = { vm.mealType = type }, label = { Text(type.label) })
                 }
             }
 
-            // 사진 (선택)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            SectionTitle("사진 (선택 사항)")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
                 vm.photoUri?.let { PhotoBox(it, 72.dp) }
                 OutlinedButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }) {
-                    Text(if (vm.photoUri == null) "사진 선택 (선택 사항)" else "사진 바꾸기")
+                    Text(if (vm.photoUri == null) "사진 선택" else "사진 바꾸기")
                 }
                 if (vm.photoUri != null) TextButton(onClick = { vm.photoUri = null }) { Text("사진 빼기") }
             }
 
-            HorizontalDivider()
+            HorizontalDivider(Modifier.padding(vertical = 4.dp))
 
-            // 음식 검색
+            SectionTitle("음식 담기")
             OutlinedTextField(
                 value = vm.query,
                 onValueChange = vm::onQueryChange,
                 label = { Text("음식 검색") },
+                placeholder = { Text("예: 김밥, 된장찌개") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("foodSearch"),
             )
-            vm.results.forEach { food ->
-                Text(
-                    food.name,
-                    Modifier.fillMaxWidth().clickable { vm.selectFood(food) }.padding(vertical = 8.dp).testTag("foodResult"),
-                )
+            if (vm.results.isNotEmpty()) {
+                Card(Modifier.fillMaxWidth()) {
+                    vm.results.forEachIndexed { i, food ->
+                        if (i > 0) HorizontalDivider()
+                        // 손가락으로 누르기 쉽게 한 줄 높이를 48dp 이상으로 둔다 (접근성 권장 크기)
+                        Box(
+                            Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                .clickable(onClickLabel = "선택") { vm.selectFood(food) }
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .testTag("foodResult"),
+                            contentAlignment = Alignment.CenterStart,
+                        ) { Text(food.name, style = MaterialTheme.typography.bodyLarge) }
+                    }
+                }
             }
             if (vm.query.isNotBlank() && vm.selectedFood == null && vm.results.isEmpty()) {
-                Text("검색 결과가 없어요", color = MaterialTheme.colorScheme.outline)
+                Text("검색 결과가 없어요", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             OutlinedTextField(
                 value = vm.amountText,
                 onValueChange = { vm.amountText = it },
-                label = { Text("섭취량 (g)") },
+                label = { Text("섭취량") },
+                suffix = { Text("g") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { vm.addItem() }),
                 modifier = Modifier.fillMaxWidth().testTag("amount"),
             )
 
             vm.preview?.let {
-                Text("${it.summary()} · ${it.kcal.f1()}kcal", Modifier.testTag("nutrientPreview"))
-            }
-            Button(onClick = vm::addItem, enabled = vm.preview != null) { Text("음식 담기") }
-            if (vm.source.isNotEmpty()) {
                 Text(
-                    "영양 데이터 출처: ${vm.source}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.testTag("dataSource"),
+                    "${it.summary()} · ${it.kcal.f1()}kcal",
+                    Modifier.testTag("nutrientPreview").semantics { liveRegion = LiveRegionMode.Polite },
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.primary,
                 )
             }
+            Button(onClick = vm::addItem, enabled = vm.preview != null, modifier = Modifier.fillMaxWidth()) { Text("음식 담기") }
 
             // 담은 음식
             if (vm.items.isNotEmpty()) {
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("담은 음식 ${vm.items.size}개", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall)
                         vm.items.forEachIndexed { i, item ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text("${item.foodName} ${item.amountG.f1()}g · ${item.nutrients.kcal.f1()}kcal", Modifier.weight(1f))
-                                TextButton(onClick = { editingIndex = i }) { Text("양 수정") }
-                                TextButton(onClick = { vm.items.removeAt(i) }) { Text("빼기") }
+                            Column {
+                                Text("${item.foodName} ${item.amountG.f1()}g", style = MaterialTheme.typography.bodyLarge)
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "${item.nutrients.kcal.f1()}kcal",
+                                        Modifier.weight(1f),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    // 버튼이 여러 개라 화면 낭독기가 어떤 음식의 버튼인지 함께 읽게 한다
+                                    TextButton(
+                                        onClick = { editingIndex = i },
+                                        modifier = Modifier.semantics { contentDescription = "${item.foodName} 양 수정" },
+                                    ) { Text("양 수정") }
+                                    TextButton(
+                                        onClick = { vm.items.removeAt(i) },
+                                        modifier = Modifier.semantics { contentDescription = "${item.foodName} 빼기" },
+                                    ) { Text("빼기", color = MaterialTheme.colorScheme.error) }
+                                }
                             }
                         }
                         HorizontalDivider()
                         Text("합계 ${vm.total.kcal.f1()}kcal", style = MaterialTheme.typography.titleMedium)
-                        Text(vm.total.summary(), style = MaterialTheme.typography.bodySmall)
+                        Text(vm.total.summary(), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
-            vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+
+            if (vm.source.isNotEmpty()) {
+                Text(
+                    "영양 데이터 출처: ${vm.source}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("dataSource"),
+                )
+            }
         }
     }
 
@@ -375,4 +436,10 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
             text = { TimePicker(state) },
         )
     }
+}
+
+/** 입력 화면 구역 제목. 화면 낭독기에서 제목 단위로 건너뛸 수 있게 heading으로 표시한다 */
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 }
