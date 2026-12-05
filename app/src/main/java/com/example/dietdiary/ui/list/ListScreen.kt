@@ -33,8 +33,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -46,6 +47,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -79,17 +85,23 @@ fun ListScreen(onAdd: () -> Unit, onOpen: (Long) -> Unit, onAnalysis: () -> Unit
 
     Scaffold(
         topBar = { TopAppBar(title = { Text("식단 일기") }, actions = { TextButton(onClick = onAnalysis) { Text("분석") } }) },
-        floatingActionButton = { FloatingActionButton(onClick = onAdd) { Text("+", style = MaterialTheme.typography.headlineSmall) } },
+        floatingActionButton = { ExtendedFloatingActionButton(onClick = onAdd, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary) { Text("식사 기록하기") } },
     ) { padding ->
         if (summaries.isEmpty()) {
-            Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                Text("아직 기록이 없어요.\n+ 버튼으로 첫 식사를 기록해 보세요.", color = MaterialTheme.colorScheme.outline)
+            Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    "아직 기록이 없어요.\n아래 '식사 기록하기' 버튼으로\n첫 식사를 기록해 보세요.",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
             }
             return@Scaffold
         }
         LazyColumn(
             Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            // 아래쪽은 기록 버튼(FAB)이 마지막 항목을 가리지 않게 넉넉히 비운다
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             summaries.forEach { day ->
@@ -103,29 +115,45 @@ fun ListScreen(onAdd: () -> Unit, onOpen: (Long) -> Unit, onAnalysis: () -> Unit
 @Composable
 private fun DayHeader(day: DailySummary) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp),
+        Modifier.fillMaxWidth().padding(top = 16.dp, bottom = 4.dp).semantics(mergeDescendants = true) { heading() },
         horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(day.date.format(DateTimeFormatter.ofPattern("M월 d일 (E)", Locale.KOREAN)), style = MaterialTheme.typography.titleMedium)
-        Text("${day.kcal.f1()}kcal · ${day.mealCount}끼", color = MaterialTheme.colorScheme.primary)
+        Text(
+            "${day.kcal.f1()}kcal · ${day.mealCount}끼",
+            Modifier.background(MaterialTheme.colorScheme.primaryContainer, RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
     }
 }
 
 @Composable
 private fun MealRow(meal: MealEntry, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth().testTag("mealCard")) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Card(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().testTag("mealCard"),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+    ) {
+        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             PhotoBox(meal.photoUri, 56.dp)
-            Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                Text("${meal.mealType.label} · ${meal.dateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}", style = MaterialTheme.typography.titleSmall)
-                Text(meal.items.joinToString { it.foodName }, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            Column(Modifier.padding(horizontal = 16.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("${meal.mealType.label} · ${meal.dateTime.format(DateTimeFormatter.ofPattern("HH:mm"))}", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    meal.items.joinToString { it.foodName },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
-            Text("${meal.nutrients.kcal.f1()}kcal")
+            Text("${meal.nutrients.kcal.f1()}kcal", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         }
     }
 }
 
-/** 식사 사진 썸네일. 사진이 없거나 못 읽으면 회색 칸에 글자만 보여준다. */
+/** 식사 사진 썸네일. 사진이 없거나 못 읽으면 회색 칸에 그릇 그림만 보여준다 (꾸밈이라 화면 낭독기는 건너뛴다). */
 @Composable
 fun PhotoBox(photoUri: String?, size: Dp) {
     val context = LocalContext.current
@@ -134,14 +162,14 @@ fun PhotoBox(photoUri: String?, size: Dp) {
         value = photoUri?.let { withContext(Dispatchers.IO) { loadThumbnail(context, it, maxPx) } }
     }
     Box(
-        Modifier.size(size).clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.surfaceVariant),
+        Modifier.size(size).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.secondaryContainer),
         contentAlignment = Alignment.Center,
     ) {
         val img = image
         if (img != null) {
             Image(img, contentDescription = "식사 사진", modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         } else {
-            Text(if (photoUri != null) "사진" else "-", style = MaterialTheme.typography.labelSmall)
+            Text("🍽", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.titleLarge)
         }
     }
 }
