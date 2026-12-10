@@ -148,3 +148,93 @@
 - 결과: 추적되지 않는 `.idea/deviceManager.xml`과 `docs/ai-log-A.md`를 빼고 `31025c2`, `7a4f37e` 두 커밋을 만듦 (`AppContainer.kt`는 내용을 나눠 담음)
 - 수정:
 
+- 프롬프트:
+  ```
+  docs/ai-log-A.md 커밋하고 feature/photo-store 푸시해줘
+  ```
+- 결과: `docs/ai-log-A.md`를 `dfd54b9`로 커밋하고 `feature/photo-store`를 origin에 푸시함
+- 수정:
+- 프롬프트:
+  ```
+  애뮬레이터에서 확인했어 pr 만들자
+  ```
+- 결과: `gh`가 설치되어 있지 않아 PR을 직접 만들지 못하고, PR 만드는 링크와 제목·설명 초안을 받음
+- 수정:
+
+## 2026-11-27 핵심 순수 함수 단위 테스트 (브랜치 `feature/core-tests`)
+- 프롬프트:
+  ```
+  NutrientCalculator 단위 테스트를 test/ 아래에 써줘. 100g, 150g, 0g, 음수 입력(예외), 여러 항목 합산을 확인하고, kcal는 탄수화물×4 + 단백질×4 + 지방×9로 검증해줘.
+  ```
+- 결과: `NutrientCalculatorTest` 11개를 추가함 (명세서 테스트 1~8번 포함). 단위 테스트 43개 모두 통과
+- 수정:
+- 프롬프트:
+  ```
+  PeriodRanges 테스트를 써줘. now를 고정해서 최근 30일(오늘−29일 0시~now), 이번 주(이번 월요일 0시~now), 지난주(지난 월요일 0시~일요일 23:59:59.999999999)를 검증해줘.
+  ```
+- 결과: 기준 시각을 2026-12-15(화) 12:00으로 고정한 `PeriodRangesTest` 12개를 추가함 (자정, 해 넘김, 윤년 경계 포함). 단위 테스트 55개 모두 통과
+- 수정:
+- 프롬프트:
+  ```
+  MealAnalyzer 테스트를 써줘. 하루 합계와 끼니 수, 최근 30일 합계와 하루 평균(기록이 있는 날 기준), 끼니 유형별 평균을 확인하고 기록이 없는 경우도 넣어줘.
+  ```
+- 결과: `MealAnalyzerTest` 19개를 추가함. 처음에는 기준 시각 뒤의 기록을 넣은 테스트 실수로 2개가 실패해 날짜를 고친 뒤 단위 테스트 74개 모두 통과
+- 수정:
+- 프롬프트:
+  ```
+  지금 브랜치가 feature/core-tests인지 확인하고, 변경된 파일 목록을 보여줘. local.properties와 .idea 파일이 없으면 NutrientCalculator, PeriodRanges, MealAnalyzer 테스트를 각각 한국어 커밋 메시지로 나눠서 커밋해줘. docs/ai-log-A.md가 바뀌어 있으면 따로 커밋해줘. 푸시는 내가 확인한 뒤에 할게.
+  ```
+- 결과: 추적되지 않는 `.idea/deviceManager.xml`을 빼고 `b023e06`, `3f61032`, `50f70f3` 세 커밋을 만듦. `docs/ai-log-A.md`는 바뀐 것이 없어 커밋하지 않음
+- 수정:
+- 프롬프트:
+  ```
+  feature/core-tests 푸시해줘
+  ```
+- 결과: `feature/core-tests`를 origin에 푸시함
+- 수정:
+- 프롬프트:
+  ```
+  초안 써줘
+  ```
+- 결과: 테스트 3종과 명세서 24개 항목 반영을 정리한 PR 제목과 설명 초안을 받음
+- 수정:
+
+## 2026-12-05 AI 로그 브랜치와 README 초안 (브랜치 `feature/ai-log-a`, `feature/readme`)
+- 프롬프트:
+  ```
+  지금 master의 변경(docs/ai-log-A.md)을 그대로 가지고 feature/ai-log-a 브랜치를 새로 만들어서 이동해줘. 그다음 docs/ai-log-A.md만 한국어 커밋 메시지로 커밋해줘. 푸시는 내가 할게.
+  ```
+- 결과: 변경을 가진 채 `feature/ai-log-a` 브랜치를 만들어 이동하고 `docs/ai-log-A.md`만 `5d03cec`로 커밋함
+- 수정:
+- 프롬프트:
+  ```
+  feature/ai-log-a 푸시해줘
+  ```
+- 결과: `feature/ai-log-a`를 origin에 푸시함
+- 수정:
+- 프롬프트:
+  ```
+  이 프로젝트를 읽고 README.md 초안을 써줘. 앱 소개, 설치와 실행 방법(Android Studio, minSdk 26), 사용한 데이터(식품의약품안전처 통합식품영양성분정보, 음식 파일, 100g 기준, 106개, 출처 표시 위치), 기능 목록, 테스트 실행 방법과 테스트 개수를 포함해줘. 역할 분담과 AI 프롬프트 목록은 빈 칸으로 남겨줘.
+  ```
+- 결과: 최신 master 기준으로 README 초안을 작성함. 단위 테스트 74개는 master에서 실제로 실행해 확인하고, UI 테스트 8개는 코드의 테스트 수를 셈
+- 수정:
+
+## 2026-12-06 README 커밋과 PR (브랜치 `feature/readme`)
+- 프롬프트:
+  ```
+  지금 브랜치가 feature/readme인지 확인하고, README.md만 한국어 커밋 메시지로 커밋해줘. .idea와 local.properties는 제외하고 푸시는 내가 할게.
+  ```
+- 결과: 최신 master에서 만든 `feature/readme`임을 확인하고 `README.md`만 `14cc84f`로 커밋함
+- 수정:
+- 프롬프트:
+  ```
+  feature/readme 푸시해줘
+  ```
+- 결과: `feature/readme`를 origin에 푸시함
+- 수정:
+- 프롬프트:
+  ```
+  PR 제목과 설명 초안 써줘
+  ```
+- 결과: README PR의 제목과 설명 초안을 받음 (채워야 할 빈칸과 확인하지 않은 UI 테스트 실행 포함)
+- 수정:
