@@ -38,15 +38,16 @@ class AnalysisScreenTest {
         }
         val vm = AnalysisViewModel(repo, FakeFoodRepository())
         rule.setContent { AnalysisScreen(onBack = {}, vm = vm) }
-        waitForText("총 530.0kcal")
+        waitForText("530.0kcal")
     }
 
     @Test
     fun 최근_30일로_바꾸면_총량과_끼니별_영양소가_바뀐다() {
         rule.onNodeWithText("최근 30일").performClick()
-        waitForText("총 730.0kcal")
+        waitForText("730.0kcal")
 
-        rule.onNodeWithTag("avgKcal").assertTextEquals("하루 평균 365.0kcal · 기록한 날 2일")
+        rule.onNodeWithTag("avgKcal").assertTextEquals("365.0kcal")
+        rule.onNodeWithTag("recordedDays").assertTextEquals("2일")
         rule.onNodeWithTag("total_LUNCH").assertTextEquals("탄수화물 100.0g · 단백질 10.0g · 지방 10.0g")
         rule.onNodeWithTag("avg_LUNCH").assertTextEquals("탄수화물 50.0g · 단백질 5.0g · 지방 5.0g")
         rule.onNodeWithTag("total_DINNER").assertTextContains("탄수화물 50.0g", substring = true)
@@ -61,7 +62,7 @@ class AnalysisScreenTest {
         rule.onNodeWithText("지난주").assertIsDisplayed()
 
         rule.onNodeWithText("다음 주 >").performClick()
-        waitForText("총 530.0kcal")
+        waitForText("530.0kcal")
     }
 
     private fun waitForText(text: String) =

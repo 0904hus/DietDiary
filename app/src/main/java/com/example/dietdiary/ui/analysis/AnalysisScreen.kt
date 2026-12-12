@@ -2,10 +2,28 @@
 
 package com.example.dietdiary.ui.analysis
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.dietdiary.domain.model.Nutrients
+import com.example.dietdiary.ui.Donut
+import com.example.dietdiary.ui.HeroCard
+import com.example.dietdiary.ui.MacroBar
+import com.example.dietdiary.ui.MacroLegend
+import com.example.dietdiary.ui.MealBadge
+import com.example.dietdiary.ui.OnHero
+import com.example.dietdiary.ui.OnHeroSub
+import com.example.dietdiary.ui.emoji
+import com.example.dietdiary.ui.tint
+import com.example.dietdiary.ui.unitString
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -13,7 +31,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import com.example.dietdiary.ui.theme.cardBorder
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -96,7 +121,7 @@ fun AnalysisScreen(onBack: () -> Unit, vm: AnalysisViewModel = viewModel()) {
         topBar = {
             TopAppBar(
                 title = { Text("식사 분석") },
-                navigationIcon = { TextButton(onClick = onBack) { Text("뒤로") } },
+                navigationIcon = { TextButton(shape = MaterialTheme.shapes.small, onClick = onBack) { Text("뒤로") } },
             )
         },
     ) { padding ->
@@ -104,13 +129,22 @@ fun AnalysisScreen(onBack: () -> Unit, vm: AnalysisViewModel = viewModel()) {
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = offset != null, onClick = { if (offset == null) vm.weekOffset.value = 0 }, label = { Text("주간") })
-                FilterChip(selected = offset == null, onClick = { vm.weekOffset.value = null }, label = { Text("최근 30일") })
+            // 기간 전환은 두 칸짜리 세그먼트 토글로 (inspo 참고: Daybridge 월간/연간 토글)
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                SegmentedButton(
+                    selected = offset != null,
+                    onClick = { if (offset == null) vm.weekOffset.value = 0 },
+                    shape = SegmentedButtonDefaults.itemShape(0, 2, MaterialTheme.shapes.small),
+                ) { Text("주간") }
+                SegmentedButton(
+                    selected = offset == null,
+                    onClick = { vm.weekOffset.value = null },
+                    shape = SegmentedButtonDefaults.itemShape(1, 2, MaterialTheme.shapes.small),
+                ) { Text("최근 30일") }
             }
             offset?.let { week ->
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                    TextButton(
+                    TextButton(shape = MaterialTheme.shapes.small, 
                         onClick = { vm.weekOffset.value = week - 1 },
                         modifier = Modifier.semantics { contentDescription = "이전 주 보기" },
                     ) { Text("< 이전 주") }
@@ -124,7 +158,7 @@ fun AnalysisScreen(onBack: () -> Unit, vm: AnalysisViewModel = viewModel()) {
                         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         style = MaterialTheme.typography.titleMedium,
                     )
-                    TextButton(
+                    TextButton(shape = MaterialTheme.shapes.small, 
                         onClick = { vm.weekOffset.value = week + 1 },
                         enabled = week < 0,
                         modifier = Modifier.semantics { contentDescription = "다음 주 보기" },
@@ -163,21 +197,82 @@ private fun AnalysisContent(a: Analysis) {
         return
     }
 
-    Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("총 ${a.kcal.totalKcal.f1()}kcal", style = MaterialTheme.typography.headlineSmall)
-            Text(
-                "하루 평균 ${a.kcal.avgKcalPerDay.f1()}kcal · 기록한 날 ${a.kcal.recordedDays}일",
-                Modifier.testTag("avgKcal"),
-                style = MaterialTheme.typography.bodyLarge,
-            )
-        }
+    // 핵심 숫자는 크게, 라벨은 작게 (inspo 참고: Bevel 지표 카드)
+    HeroCard {
+        Text("총 열량", style = MaterialTheme.typography.labelLarge, color = OnHeroSub)
+        Text(
+            unitString(a.kcal.totalKcal.f1(), "kcal", OnHeroSub),
+            Modifier.testTag("totalKcal"),
+            style = MaterialTheme.typography.displaySmall,
+            color = OnHero,
+        )
+        val sum = a.byType.values.map { it.total }
+        val all = Nutrients(sum.sumOf { it.carbs }, sum.sumOf { it.protein }, sum.sumOf { it.fat })
+        MacroBar(all, Modifier.padding(top = 8.dp), track = Color.White.copy(alpha = 0.25f))
+        MacroLegend(all, textColor = OnHero, subColor = OnHeroSub)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        StatTile("하루 평균", a.kcal.avgKcalPerDay.f1(), "kcal", "avgKcal", Modifier.weight(1f))
+        StatTile("기록한 날", "${a.kcal.recordedDays}", "일", "recordedDays", Modifier.weight(1f))
     }
 
-    Text("끼니별 영양소", Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    MealShareCard(a)
+
+    Text("끼니별 영양소", Modifier.padding(top = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
     Text("하루 평균은 기록한 날 수로 나눈 값이에요.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     MealType.entries.forEach { type ->
         MealTypeCard(type, a.byType.getValue(type), a.kcal.totalKcal)
+    }
+}
+
+/** 끼니별 열량 비율: 왼쪽 도넛 차트, 오른쪽 끼니별 % 범례 */
+@Composable
+private fun MealShareCard(a: Analysis) {
+    val total = a.kcal.totalKcal
+    val top = MealType.entries.maxBy { a.byType.getValue(it).total.kcal }
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = cardBorder(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("끼니별 열량 비율", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(132.dp), contentAlignment = Alignment.Center) {
+                    Donut(MealType.entries.map { a.byType.getValue(it).total.kcal.toFloat() to it.tint }, Modifier.fillMaxSize())
+                    // 가운데: 가장 많이 먹은 끼니
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(top.emoji, style = MaterialTheme.typography.titleLarge)
+                        Text(top.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Column(Modifier.padding(start = 20.dp).weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MealType.entries.forEach { type ->
+                        val share = if (total > 0) a.byType.getValue(type).total.kcal / total * 100 else 0.0
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).background(type.tint, RoundedCornerShape(2.dp)))
+                            Text(type.label, Modifier.padding(start = 8.dp).weight(1f), style = MaterialTheme.typography.bodyMedium)
+                            Text("${share.f1()}%", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 라벨 + 큰 숫자 + 작은 단위. 숫자와 단위는 한 Text라서 "530.0kcal"처럼 이어 읽힌다. */
+@Composable
+private fun StatTile(label: String, value: String, unit: String, tag: String, modifier: Modifier) {
+    Card(modifier, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest), border = cardBorder()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                unitString(value, unit, MaterialTheme.colorScheme.onSurfaceVariant),
+                Modifier.testTag(tag),
+                style = MaterialTheme.typography.headlineSmall,
+            )
+        }
     }
 }
 
@@ -188,16 +283,26 @@ private fun MealTypeCard(type: MealType, stats: MealTypeStats, totalKcal: Double
     Card(
         Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+        border = cardBorder(),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(type.label, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                MealBadge(type, 36.dp)
+                Text(type.label, Modifier.padding(start = 12.dp).weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("${kcal.f1()}kcal (${(share * 100).f1()}%)", style = MaterialTheme.typography.titleSmall)
             }
-            LinearProgressIndicator(progress = { share.toFloat() }, modifier = Modifier.fillMaxWidth())
-            Text("합계", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            LinearProgressIndicator(
+                progress = { share.toFloat() },
+                modifier = Modifier.fillMaxWidth().height(8.dp),
+                color = type.tint,
+                trackColor = type.tint.copy(alpha = 0.16f),
+                strokeCap = StrokeCap.Butt,
+                gapSize = 0.dp,
+                drawStopIndicator = {},
+            )
+            Text("합계", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Text(stats.total.summary(), Modifier.testTag("total_${type.name}"), style = MaterialTheme.typography.bodyMedium)
-            Text("하루 평균", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text("하루 평균", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             Text(stats.avgPerRecordedDay.summary(), Modifier.testTag("avg_${type.name}"), style = MaterialTheme.typography.bodyMedium)
         }
     }
