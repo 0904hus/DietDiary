@@ -5,16 +5,16 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 // 깔끔한 금융앱 느낌: 옅은 회색 바탕 + 흰 카드 + 파란색 하나로 강조. 바탕은 색을 섞지 않은 회색이라 눈이 덜 피곤하다.
-// 파란 글자/버튼은 흰 바탕 대비 4.5:1 이상 (0xFF2272EB).
+// 파란 글자/버튼은 흰 바탕 대비 4.5:1 이상 (0xFF2E66CC, 원색보다 살짝 차분하게).
 val LightColors = lightColorScheme(
-    primary = Color(0xFF2272EB),
+    primary = Color(0xFF2E66CC),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFE8F3FF),
-    onPrimaryContainer = Color(0xFF1B4E9B),
+    primaryContainer = Color(0xFFE6EEFB),
+    onPrimaryContainer = Color(0xFF214A8F),
     secondary = Color(0xFF4E5968),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE8F3FF),
-    onSecondaryContainer = Color(0xFF1B4E9B),
+    secondaryContainer = Color(0xFFE6EEFB),
+    onSecondaryContainer = Color(0xFF214A8F),
     tertiary = Color(0xFF4E5968),
     onTertiary = Color.White,
     tertiaryContainer = Color(0xFFF2F4F6),
@@ -35,7 +35,7 @@ val LightColors = lightColorScheme(
 )
 
 val DarkColors = darkColorScheme(
-    primary = Color(0xFF64A8FF),
+    primary = Color(0xFF7AA8EE),
     onPrimary = Color(0xFF002E6A),
     primaryContainer = Color(0xFF1C3A66),
     onPrimaryContainer = Color(0xFFD6E8FF),

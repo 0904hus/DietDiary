@@ -232,8 +232,8 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
         topBar = {
             TopAppBar(
                 title = { Text(if (vm.editId == null) "식사 기록" else "기록 수정") },
-                navigationIcon = { TextButton(onClick = onDone) { Text("취소") } },
-                actions = { TextButton(onClick = { vm.save(onDone) }, enabled = vm.items.isNotEmpty() && !vm.saving) { Text("저장") } },
+                navigationIcon = { TextButton(shape = MaterialTheme.shapes.small, onClick = onDone) { Text("취소") } },
+                actions = { TextButton(shape = MaterialTheme.shapes.small, onClick = { vm.save(onDone) }, enabled = vm.items.isNotEmpty() && !vm.saving) { Text("저장") } },
             )
         }
     ) { padding ->
@@ -254,10 +254,10 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
 
             SectionTitle("날짜와 시간")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { showDate = true }) {
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { showDate = true }) {
                     Text(vm.dateTime.format(DateTimeFormatter.ofPattern("yyyy.MM.dd (E)", Locale.KOREAN)))
                 }
-                OutlinedButton(onClick = { showTime = true }) {
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { showTime = true }) {
                     Text(vm.dateTime.format(DateTimeFormatter.ofPattern("HH:mm")))
                 }
             }
@@ -277,10 +277,10 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
                 itemVerticalAlignment = Alignment.CenterVertically,
             ) {
                 vm.photoUri?.let { PhotoBox(it, 72.dp) }
-                OutlinedButton(onClick = { pickPhoto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }) {
+                OutlinedButton(shape = MaterialTheme.shapes.small, onClick = { pickPhoto.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }) {
                     Text(if (vm.photoUri == null) "사진 선택" else "사진 바꾸기")
                 }
-                if (vm.photoUri != null) TextButton(onClick = { vm.photoUri = null }) { Text("사진 빼기") }
+                if (vm.photoUri != null) TextButton(shape = MaterialTheme.shapes.small, onClick = { vm.photoUri = null }) { Text("사진 빼기") }
             }
 
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
@@ -332,7 +332,7 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
                     color = MaterialTheme.colorScheme.primary,
                 )
             }
-            Button(onClick = vm::addItem, enabled = vm.preview != null, modifier = Modifier.fillMaxWidth()) { Text("음식 담기") }
+            Button(shape = MaterialTheme.shapes.small, onClick = vm::addItem, enabled = vm.preview != null, modifier = Modifier.fillMaxWidth()) { Text("음식 담기") }
 
             // 담은 음식
             if (vm.items.isNotEmpty()) {
@@ -350,11 +350,11 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     // 버튼이 여러 개라 화면 낭독기가 어떤 음식의 버튼인지 함께 읽게 한다
-                                    TextButton(
+                                    TextButton(shape = MaterialTheme.shapes.small, 
                                         onClick = { editingIndex = i },
                                         modifier = Modifier.semantics { contentDescription = "${item.foodName} 양 수정" },
                                     ) { Text("양 수정") }
-                                    TextButton(
+                                    TextButton(shape = MaterialTheme.shapes.small, 
                                         onClick = { vm.items.removeAt(i) },
                                         modifier = Modifier.semantics { contentDescription = "${item.foodName} 빼기" },
                                     ) { Text("빼기", color = MaterialTheme.colorScheme.error) }
@@ -396,12 +396,12 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
                 )
             },
             confirmButton = {
-                TextButton(enabled = newAmount != null, onClick = {
+                TextButton(shape = MaterialTheme.shapes.small, enabled = newAmount != null, onClick = {
                     vm.updateAmount(i, newAmount!!)
                     editingIndex = null
                 }) { Text("확인") }
             },
-            dismissButton = { TextButton(onClick = { editingIndex = null }) { Text("취소") } },
+            dismissButton = { TextButton(shape = MaterialTheme.shapes.small, onClick = { editingIndex = null }) { Text("취소") } },
         )
     }
 
@@ -412,7 +412,7 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
         DatePickerDialog(
             onDismissRequest = { showDate = false },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shape = MaterialTheme.shapes.small, onClick = {
                     // DatePicker는 UTC 자정 기준 millis를 돌려준다
                     state.selectedDateMillis?.let {
                         vm.dateTime = vm.dateTime.with(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate())
@@ -428,7 +428,7 @@ fun InputScreen(onDone: () -> Unit, editId: Long? = null, vm: InputViewModel = v
         AlertDialog(
             onDismissRequest = { showTime = false },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shape = MaterialTheme.shapes.small, onClick = {
                     vm.dateTime = vm.dateTime.withHour(state.hour).withMinute(state.minute)
                     showTime = false
                 }) { Text("확인") }
