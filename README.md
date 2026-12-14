@@ -146,5 +146,5 @@ app/src/main/java/com/example/dietdiary/
 
 ## 시연 영상
 
-- YouTube: (추후 입력)
+- YouTube: https://youtu.be/qWcMJiTn5Bc
 
